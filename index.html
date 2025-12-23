@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🇴🇲 Oman Flood Alerts - Real-Time Road Safety</title>
+    
+    <!-- PWA Configuration -->
+    <meta name="theme-color" content="#0d47a1">
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Fonts & Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Almarai:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    
+    <!-- Bootstrap for quick styling -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Our Styles -->
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32x32.png">
+</head>
+<body>
+    <!-- Language Switcher -->
+    <div class="language-switcher">
+        <button onclick="switchLanguage('en')" id="lang-en" class="lang-btn active">EN</button>
+        <button onclick="switchLanguage('ar')" id="lang-ar" class="lang-btn">AR</button>
+    </div>
+    
+    <!-- Top Navigation -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="navbar-brand">
+                <i class="fas fa-water"></i>
+                <span data-i18n="app_title">Oman Flood Alerts</span>
+            </div>
+            <div class="nav-links">
+                <a href="#map-section" data-i18n="nav_map">Map</a>
+                <a href="#report-section" data-i18n="nav_report">Report</a>
+                <a href="#routes-section" data-i18n="nav_routes">Safe Routes</a>
+                <a href="#alerts-section" data-i18n="nav_alerts">Alerts</a>
+                <a href="#" onclick="toggleSidebar()">
+                    <i class="fas fa-bars"></i>
+                </a>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Main Container -->
+    <div class="container-fluid main-container">
+        <div class="row">
+            <!-- Left Sidebar (30%) -->
+            <div class="col-md-3 sidebar" id="sidebar">
+                <!-- Search Box -->
+                <div class="card search-box">
+                    <div class="card-body">
+                        <input type="text" 
+                               class="form-control" 
+                               placeholder="Search location..." 
+                               data-i18n-placeholder="search_placeholder"
+                               id="locationSearch">
+                        <button class="btn btn-sm btn-outline-primary mt-2" onclick="useMyLocation()">
+                            <i class="fas fa-location-arrow"></i>
+                            <span data-i18n="use_my_location">Use My Location</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Active Alerts -->
+                <div class="card alerts-list">
+                    <div class="card-header">
+                        <h5><i class="fas fa-exclamation-triangle"></i> 
+                            <span data-i18n="active_alerts">Active Alerts</span>
+                            <span class="badge bg-danger" id="alert-count">0</span>
+                        </h5>
+                    </div>
+                    <div class="card-body" id="alerts-container">
+                        <!-- Alerts will be loaded here -->
+                        <div class="text-center" id="loading-alerts">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Recent Reports -->
+                <div class="card recent-reports">
+                    <div class="card-header">
+                        <h5><i class="fas fa-clock"></i> 
+                            <span data-i18n="recent_reports">Recent Reports</span>
+                        </h5>
+                    </div>
+                    <div class="card-body" id="reports-container">
+                        <!-- Reports will be loaded here -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Main Map Area (40%) -->
+            <div class="col-md-6 map-section" id="map-section">
+                <!-- Map Container -->
+                <div class="card map-card">
+                    <div class="card-header">
+                        <div class="map-controls">
+                            <div class="btn-group" role="group">
+                                <button class="btn btn-sm btn-primary" onclick="zoomToOman()">
+                                    <i class="fas fa-globe-asia"></i>
+                                    <span data-i18n="view_oman">View Oman</span>
+                                </button>
+                                <button class="btn btn-sm btn-outline-primary" onclick="clearRoute()">
+                                    <i class="fas fa-route"></i>
+                                    <span data-i18n="clear_route">Clear Route</span>
+                                </button>
+                            </div>
+                            
+                            <!-- Severity Filter -->
+                            <div class="severity-filter">
+                                <span data-i18n="filter_by_severity">Filter by Severity:</span>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox" id="filter-low" value="Low" checked>
+                                    <label class="form-check-label" for="filter-low">
+                                        <span class="severity-dot low"></span>
+                                        <span data-i18n="low">Low</span>
+                                    </label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox" id="filter-medium" value="Medium" checked>
+                                    <label class="form-check-label" for="filter-medium">
+                                        <span class="severity-dot medium"></span>
+                                        <span data-i18n="medium">Medium</span>
+                                    </label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox" id="filter-high" value="High" checked>
+                                    <label class="form-check-label" for="filter-high">
+                                        <span class="severity-dot high"></span>
+                                        <span data-i18n="high">High</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div id="floodMap"></div>
+                        
+                        <!-- Quick Report Button -->
+                        <button class="btn btn-danger btn-lg floating-report-btn" onclick="openReportModal()">
+                            <i class="fas fa-plus-circle"></i>
+                            <span data-i18n="report_flood">Report Flood</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Route Calculator -->
+                <div class="card route-calculator" id="routes-section">
+                    <div class="card-header">
+                        <h5><i class="fas fa-route"></i> 
+                            <span data-i18n="safe_route_calculator">Safe Route Calculator</span>
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-2">
+                            <div class="col-md-5">
+                                <input type="text" 
+                                       class="form-control" 
+                                       placeholder="Start location" 
+                                       data-i18n-placeholder="start_location"
+                                       id="startLocation">
+                            </div>
+                            <div class="col-md-5">
+                                <input type="text" 
+                                       class="form-control" 
+                                       placeholder="Destination" 
+                                       data-i18n-placeholder="destination"
+                                       id="endLocation">
+                            </div>
+                            <div class="col-md-2">
+                                <button class="btn btn-primary w-100" onclick="calculateSafeRoute()">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="route-results"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Right Sidebar (30%) -->
+            <div class="col-md-3 right-sidebar">
+                <!-- Weather Widget -->
+                <div class="card weather-widget">
+                    <div class="card-header">
+                        <h5><i class="fas fa-cloud-sun-rain"></i> 
+                            <span data-i18n="weather">Weather</span>
+                            <span id="location-name">Muscat</span>
+                        </h5>
+                    </div>
+                    <div class="card-body text-center">
+                        <div class="weather-icon" id="weather-icon">
+                            <i class="fas fa-sun fa-3x"></i>
+                        </div>
+                        <div class="temperature" id="temperature">32°C</div>
+                        <div class="weather-desc" id="weather-desc">Sunny</div>
+                        <div class="rain-chance" id="rain-chance">
+                            <i class="fas fa-tint"></i>
+                            <span data-i18n="rain_chance">Rain Chance:</span> 10%
+                        </div>
+                        <div class="flood-risk" id="flood-risk">
+                            <i class="fas fa-water"></i>
+                            <span data-i18n="flood_risk">Flood Risk:</span> 
+                            <span class="risk-low">Low</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Emergency Contacts -->
+                <div class="card emergency-contacts">
+                    <div class="card-header">
+                        <h5><i class="fas fa-phone-alt"></i> 
+                            <span data-i18n="emergency_contacts">Emergency Contacts</span>
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="contact-item">
+                            <strong>Police</strong>
+                            <a href="tel:9999">9999</a>
+                        </div>
+                        <div class="contact-item">
+                            <strong>Royal Oman Police</strong>
+                            <a href="tel:24341999">2434 1999</a>
+                        </div>
+                        <div class="contact-item">
+                            <strong>Emergency & Public Services</strong>
+                            <a href="tel:1444">1444</a>
+                        </div>
+                        <div class="contact-item">
+                            <strong>Civil Defense</strong>
+                            <a href="tel:24343666">2434 3666</a>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- System Status -->
+                <div class="card system-status">
+                    <div class="card-header">
+                        <h5><i class="fas fa-server"></i> 
+                            <span data-i18n="system_status">System Status</span>
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="status-item">
+                            <span data-i18n="reports_today">Reports Today:</span>
+                            <span class="badge bg-info" id="reports-today">0</span>
+                        </div>
+                        <div class="status-item">
+                            <span data-i18n="active_users">Active Users:</span>
+                            <span class="badge bg-success" id="active-users">1</span>
+                        </div>
+                        <div class="status-item">
+                            <span data-i18n="last_updated">Last Updated:</span>
+                            <span id="last-updated">Just now</span>
+                        </div>
+                        <div class="status-item">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="notification-toggle">
+                                <label class="form-check-label" for="notification-toggle" data-i18n="enable_notifications">
+                                    Enable Notifications
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Report Modal -->
+    <div class="modal fade" id="reportModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-water"></i>
+                        <span data-i18n="report_flood">Report Flood</span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="floodReportForm">
+                        <!-- Location -->
+                        <div class="mb-3">
+                            <label class="form-label" data-i18n="location">Location</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="report-location" readonly>
+                                <button class="btn btn-outline-secondary" type="button" onclick="getCurrentLocationForReport()">
+                                    <i class="fas fa-location-arrow"></i>
+                                </button>
+                            </div>
+                            <small class="form-text text-muted" data-i18n="click_map_to_change">
+                                Click on the map to change location
+                            </small>
+                            <input type="hidden" id="report-lat">
+                            <input type="hidden" id="report-lng">
+                        </div>
+                        
+                        <!-- Severity -->
+                        <div class="mb-3">
+                            <label class="form-label" data-i18n="severity_level">Severity Level</label>
+                            <div class="severity-buttons">
+                                <button type="button" class="btn btn-outline-success severity-btn" data-severity="Low">
+                                    <span class="severity-dot low"></span>
+                                    <span data-i18n="low">Low</span>
+                                </button>
+                                <button type="button" class="btn btn-outline-warning severity-btn" data-severity="Medium">
+                                    <span class="severity-dot medium"></span>
+                                    <span data-i18n="medium">Medium</span>
+                                </button>
+                                <button type="button" class="btn btn-outline-danger severity-btn" data-severity="High">
+                                    <span class="severity-dot high"></span>
+                                    <span data-i18n="high">High</span>
+                                </button>
+                                <button type="button" class="btn btn-danger severity-btn" data-severity="Critical">
+                                    <span class="severity-dot critical"></span>
+                                    <span data-i18n="critical">Critical</span>
+                                </button>
+                            </div>
+                            <input type="hidden" id="report-severity" required>
+                        </div>
+                        
+                        <!-- Description -->
+                        <div class="mb-3">
+                            <label class="form-label" data-i18n="description">Description</label>
+                            <textarea class="form-control" 
+                                      id="report-description" 
+                                      rows="3" 
+                                      placeholder="Describe the flood situation..." 
+                                      data-i18n-placeholder="describe_flood"
+                                      maxlength="500"></textarea>
+                            <div class="form-text">
+                                <span data-i18n="characters_left">Characters left:</span>
+                                <span id="char-count">500</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Photo (Optional) -->
+                        <div class="mb-3">
+                            <label class="form-label" data-i18n="photo_optional">Photo (Optional)</label>
+                            <div class="photo-upload">
+                                <input type="file" 
+                                       class="form-control" 
+                                       id="report-photo" 
+                                       accept="image/*" 
+                                       capture="environment">
+                                <div class="photo-preview mt-2" id="photo-preview"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- Contact Info -->
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="anonymous-report">
+                                <label class="form-check-label" for="anonymous-report" data-i18n="submit_anonymously">
+                                    Submit anonymously
+                                </label>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="cancel">
+                        Cancel
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="submitReport()" data-i18n="submit_report">
+                        Submit Report
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <h5 data-i18n="oman_flood_alerts">Oman Flood Alerts</h5>
+                    <p data-i18n="footer_description">
+                        Real-time road flooding alerts for safer travels across Oman.
+                        This is a demo system for educational purposes.
+                    </p>
+                </div>
+                <div class="col-md-3">
+                    <h5 data-i18n="quick_links">Quick Links</h5>
+                    <ul>
+                        <li><a href="#map-section" data-i18n="map">Map</a></li>
+                        <li><a href="#report-section" data-i18n="report">Report</a></li>
+                        <li><a href="#routes-section" data-i18n="safe_routes">Safe Routes</a></li>
+                        <li><a href="#" onclick="showAbout()" data-i18n="about">About</a></li>
+                    </ul>
+                </div>
+                <div class="col-md-3">
+                    <h5 data-i18n="contact">Contact</h5>
+                    <p>
+                        <i class="fas fa-envelope"></i> 
+                        <a href="mailto:alerts@omanflood.gov.om">alerts@omanflood.gov.om</a>
+                    </p>
+                    <p>
+                        <i class="fas fa-phone"></i> 
+                        <a href="tel:+96880077777">800-77777</a>
+                    </p>
+                </div>
+            </div>
+            <hr>
+            <div class="row">
+                <div class="col-md-12 text-center">
+                    <p class="mb-0">
+                        &copy; 2024 Oman Flood Alert System - 
+                        <span data-i18n="educational_purpose">For Educational Purpose Only</span> | 
+                        <a href="#" onclick="showPrivacy()" data-i18n="privacy">Privacy</a> | 
+                        <a href="#" onclick="showTerms()" data-i18n="terms">Terms</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+    
+    <!-- Toasts for notifications -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div id="successToast" class="toast" role="alert">
+            <div class="toast-header bg-success text-white">
+                <strong class="me-auto" data-i18n="success">Success</strong>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body" id="successMessage"></div>
+        </div>
+        
+        <div id="errorToast" class="toast" role="alert">
+            <div class="toast-header bg-danger text-white">
+                <strong class="me-auto" data-i18n="error">Error</strong>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body" id="errorMessage"></div>
+        </div>
+    </div>
+    
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    
+    <!-- Mock data for demo -->
+    <script src="mock-data.js"></script>
+    
+    <!-- Main application logic -->
+    <script src="script.js"></script>
+    
+    <!-- Translations -->
+    <script src="assets/translations/en.js"></script>
+    <script src="assets/translations/ar.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+oman-flood-alerts/
+├── index.html              # Main page
+├── style.css               # All styles
+├── script.js               # All JavaScript logic
+├── mock-data.js            # Mock data for demo
+├── manifest.json           # PWA manifest
+├── service-worker.js       # Offline functionality
+└── assets/
+    ├── images/             # Icons, logos
+    ├── translations/       # Language files
+    └── markers/            # Custom map markers
